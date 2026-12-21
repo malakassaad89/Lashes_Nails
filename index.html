@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Malak Assaad — Identity Card</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS (Edit colours, sizes, spacing and radii in one place)
+       ===================================================================== */
+    :root {
+      /* Brand Colours (Nude Pinky Palette) */
+      --color-main: #D8A7A0;
+      --color-main-dark: #B57F77;
+      --color-main-light: #E8C5BF;
+      --color-accent: #9E5E56;
+      --color-surface: #FFFFFF;
+      --color-page-bg: #FAF5F4;
+      --color-page-bg-edge: #EFE5E3;
+
+      /* Text & Border Colours */
+      --color-text-on-main: #FFFFFF;
+      --color-text-muted: rgba(255, 255, 255, 0.78);
+      --color-text-label: rgba(255, 255, 255, 0.68);
+      --color-icon-active: #FFFFFF;
+      --color-icon-disabled: rgba(255, 255, 255, 0.28);
+      --color-edge-light: rgba(255, 255, 255, 0.34);
+      --color-edge-dark: rgba(0, 0, 0, 0.22);
+      --color-focus: #FFE066;
+
+      /* Real Bank Card Dimensions (ISO/IEC 7810 ID-1) */
+      --card-width: 85.6mm;
+      --card-height: 54mm;
+      --card-radius: 3.18mm;
+
+      /* Screen Scale (makes the card comfortable to read on screens; prints at 1:1 true size) */
+      --screen-scale: 1.48;
+
+      /* Typography */
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --size-name: 3.6mm;
+      --size-role: 2.05mm;
+      --size-label: 1.5mm;
+      --size-detail: 2.25mm;
+      --size-initials: 6.2mm;
+
+      /* Spacing & Radii */
+      --space-card-pad: 4.4mm;
+      --space-col-gap: 4mm;
+      --space-row-gap: 1.9mm;
+      --radius-photo: 2.8mm;
+      --radius-btn: 999px;
+
+      /* Shadow & Motion */
+      --shadow-card:
+        0 26px 52px -14px rgba(10, 42, 38, 0.42),
+        0 10px 20px -8px rgba(10, 42, 38, 0.22);
+      --transition-tilt: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Dynamic Cursor Tilt & Sheen Variables (updated by JavaScript) */
+      --tilt-x: 0deg;
+      --tilt-y: 0deg;
+      --sheen-x: 28%;
+      --sheen-y: 18%;
+    }
+
+    /* =====================================================================
+       BASE RESET & PAGE LAYOUT (Mobile First)
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: radial-gradient(circle at 50% 25%, var(--color-page-bg) 0%, var(--color-page-bg-edge) 100%);
+      color: var(--color-main-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      gap: 2.25rem;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Stage gives 3D perspective for the physical card tilt */
+    .card-stage {
+      perspective: 1100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Wrapper scales the true 85.6mm x 54mm card for comfortable viewing on screens */
+    .card-scale-wrap {
+      transform: scale(1);
+      transform-origin: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 480px) {
+      .card-scale-wrap {
+        transform: scale(1.22);
+      }
+      body {
+        gap: 3rem;
+      }
+    }
+
+    @media (min-width: 680px) {
+      .card-scale-wrap {
+        transform: scale(var(--screen-scale));
+      }
+      body {
+        gap: 3.75rem;
+      }
+    }
+
+    /* =====================================================================
+       IDENTITY CARD OBJECT (85.6mm x 54mm)
+       ===================================================================== */
+    .id-card {
+      position: relative;
+      width: var(--card-width);
+      height: var(--card-height);
+      border-radius: var(--card-radius);
+      padding: var(--space-card-pad);
+      display: grid;
+      grid-template-columns: 31% 1fr;
+      column-gap: var(--space-col-gap);
+      align-items: stretch;
+      overflow: hidden;
+      color: var(--color-text-on-main);
+
+      /* Rich layered surface matching main colour */
+      background:
+        radial-gradient(circle at 88% 12%, var(--color-main-light) 0%, transparent 55%),
+        linear-gradient(145deg, var(--color-main-light) 0%, var(--color-main) 46%, var(--color-main-dark) 100%);
+
+      /* Thin lighter edge where light catches the card + soft shadow beneath */
+      border: 0.25mm solid var(--color-edge-light);
+      box-shadow:
+        var(--shadow-card),
+        inset 0 0.3mm 0 rgba(255, 255, 255, 0.36),
+        inset 0 -0.3mm 0 var(--color-edge-dark);
+
+      /* Subtle 3D tilt driven by cursor position */
+      transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+      transform-style: preserve-3d;
+      transition: var(--transition-tilt);
+      will-change: transform;
+    }
+
+    /* Accent colour stripe along the very top edge */
+    .id-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1.4mm;
+      background: var(--color-accent);
+      z-index: 3;
+    }
+
+    /* Faint sheen of light moving gently across the surface */
+    .id-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(
+        circle at var(--sheen-x) var(--sheen-y),
+        rgba(255, 255, 255, 0.20) 0%,
+        rgba(255, 255, 255, 0.06) 28%,
+        transparent 62%
+      );
+      transition: opacity 220ms ease;
+    }
+
+    /* Respect reduced-motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      .id-card {
+        transform: none !important;
+        transition: none !important;
+      }
+      .id-card::after {
+        background: linear-gradient(125deg, rgba(255, 255, 255, 0.11) 0%, transparent 45%);
+      }
+    }
+
+    /* =====================================================================
+       LEFT COLUMN: PHOTO / INITIALS, NAME & TITLE
+       ===================================================================== */
+    .card-left {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 1.8mm;
+      padding-top: 1mm;
+    }
+
+    .photo-frame {
+      position: relative;
+      width: 19.5mm;
+      height: 19.5mm;
+      border-radius: var(--radius-photo);
+      overflow: hidden;
+      background: linear-gradient(145deg, var(--color-accent), #804841);
+      border: 0.45mm solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 1.4mm 3mm rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-frame img.is-hidden {
+      display: none;
+    }
+
+    .initials-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--size-initials);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--color-text-on-main);
+      user-select: none;
+    }
+
+    .identity-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6mm;
+    }
+
+    .full-name {
+      font-size: var(--size-name);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.015em;
+      color: var(--color-text-on-main);
+    }
+
+    .role-title {
+      font-size: var(--size-role);
+      font-weight: 500;
+      line-height: 1.22;
+      color: var(--color-text-muted);
+    }
+
+    /* =====================================================================
+       RIGHT COLUMN: CONTACT DETAILS & SOCIAL ICONS
+       ===================================================================== */
+    .card-right {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-top: 1.6mm;
+      padding-left: 3.4mm;
+      border-left: 0.25mm solid rgba(255, 255, 255, 0.18);
+    }
+
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-row-gap);
+      list-style: none;
+    }
+
+    .contact-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35mm;
+    }
+
+    .contact-label {
+      font-size: var(--size-label);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--color-text-label);
+      line-height: 1;
+    }
+
+    .contact-value,
+    .contact-link {
+      font-size: var(--size-detail);
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--color-text-on-main);
+      text-decoration: none;
+      word-break: break-word;
+    }
+
+    .contact-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-height: 11.6mm; /* Scaled / hit-area friendly */
+      margin: -4.4mm 0;
+      padding: 4.4mm 0;
+      border-radius: 1mm;
+      transition: color 160ms ease;
+    }
+
+    /* Ensure every interactive link meets 44x44px minimum tap target on screens */
+    @media screen {
+      .contact-link {
+        min-height: 44px;
+        min-width: 44px;
+        margin: -14px 0;
+        padding: 14px 0;
+      }
+    }
+
+    .contact-link:hover {
+      color: var(--color-focus);
+      text-decoration: underline;
+      text-underline-offset: 0.6mm;
+    }
+
+    /* Keyboard Focus Accessibility */
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2.5px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+
+    /* Social Icons Row */
+    .social-row {
+      display: flex;
+      align-items: center;
+      gap: 1.2mm;
+      margin-top: 1.8mm;
+      list-style: none;
+    }
+
+    .social-icon-link,
+    .social-icon-disabled {
+      width: 6.2mm;
+      height: 6.2mm;
+      border-radius: 1.4mm;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+    }
+
+    /* Active clickable social links */
+    .social-icon-link {
+      color: var(--color-icon-active);
+      background: rgba(255, 255, 255, 0.14);
+      border: 0.2mm solid rgba(255, 255, 255, 0.26);
+      text-decoration: none;
+    }
+
+    .social-icon-link:hover {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      transform: translateY(-0.4mm);
+    }
+
+    /* Disabled / missing social accounts */
+    .social-icon-disabled {
+      color: var(--color-icon-disabled);
+      background: rgba(255, 255, 255, 0.05);
+      border: 0.2mm solid rgba(255, 255, 255, 0.08);
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .social-row svg {
+      width: 3.3mm;
+      height: 3.3mm;
+      fill: currentColor;
+      display: block;
+    }
+
+    /* Guarantee >= 44x44px tap targets on touch screens without crowding layout */
+    @media screen {
+      .social-icon-link {
+        position: relative;
+      }
+      .social-icon-link::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 44px;
+        height: 44px;
+      }
+    }
+
+    /* =====================================================================
+       PRINT BUTTON (Below the card)
+       ===================================================================== */
+    .print-controls {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .print-btn {
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #FFFFFF;
+      background: var(--color-main-dark);
+      border: 1px solid var(--color-accent);
+      border-radius: var(--radius-btn);
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0.72rem 1.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      cursor: pointer;
+      box-shadow: 0 10px 22px -10px rgba(158, 94, 86, 0.55);
+      transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .print-btn:hover {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 26px -10px rgba(158, 94, 86, 0.65);
+    }
+
+    .print-btn:hover {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 26px -10px rgba(238, 58, 35, 0.55);
+    }
+
+    .print-btn:active {
+      transform: translateY(0);
+    }
+
+    .print-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* =====================================================================
+       PRINT STYLESHEET (Prints ONLY the card at true 85.6mm x 54mm)
+       ===================================================================== */
+    @page {
+      size: 85.6mm 54mm;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 85.6mm;
+        height: 54mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: none !important;
+        display: block !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .print-controls {
+        display: none !important;
+      }
+
+      .card-stage,
+      .card-scale-wrap {
+        width: 85.6mm !important;
+        height: 54mm !important;
+        transform: none !important;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .id-card {
+        width: 85.6mm !important;
+        height: 54mm !important;
+        transform: none !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 3.18mm !important;
+        page-break-inside: avoid;
+      }
+
+      .id-card::after {
+        display: none !important;
+      }
+
+      .social-icon-link::after {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================
+       IDENTITY CARD STAGE
+       =================================================================== -->
+  <main class="card-stage">
+    <div class="card-scale-wrap">
+      <article class="id-card" id="idCard" aria-label="Identity card for Malak Assaad">
+
+        <!-- LEFT COLUMN: Photo / Initials, Full Name, Title -->
+        <section class="card-left">
+          <div class="photo-frame" aria-label="Malak Assaad initials">
+            <!-- If you ever want to use a photo, paste its URL inside src="" below -->
+            <img
+              id="profilePhoto"
+              src=""
+              alt="Portrait photo of Malak Assaad"
+              class="is-hidden"
+            >
+            <div class="initials-fallback" id="initialsFallback" aria-hidden="true">MA</div>
+          </div>
+
+          <div class="identity-text">
+            <h1 class="full-name">Malak Assaad</h1>
+            <p class="role-title">Lashes and Nails Trainer</p>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Phone (WhatsApp), Email, City & Social Icons -->
+        <section class="card-right">
+          <ul class="contact-list">
+            <li class="contact-item">
+              <span class="contact-label">Phone / WhatsApp</span>
+              <a
+                class="contact-link"
+                href="https://wa.me/966571047986"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open WhatsApp chat with +966 57 104 7986"
+              >
+                +966 57 104 7986
+              </a>
+            </li>
+
+            <li class="contact-item">
+              <span class="contact-label">Email</span>
+              <a
+                class="contact-link"
+                href="mailto:malak.assaad89@gmail.com"
+                aria-label="Send email to malak.assaad89@gmail.com"
+              >
+                malak.assaad89@gmail.com
+              </a>
+            </li>
+
+            <li class="contact-item">
+              <span class="contact-label">Location</span>
+              <span class="contact-value">Jeddah, Saudi Arabia</span>
+            </li>
+          </ul>
+
+          <!-- SOCIAL ICONS: LinkedIn, Instagram, Facebook, TikTok -->
+          <ul class="social-row" aria-label="Social media accounts">
+            <!-- LinkedIn (Not provided: greyed out & non-clickable) -->
+            <li>
+              <span class="social-icon-disabled" role="img" aria-label="LinkedIn (not provided)" aria-disabled="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/>
+                </svg>
+              </span>
+            </li>
+
+            <!-- Instagram (Active) -->
+            <li>
+              <a
+                class="social-icon-link"
+                href="https://www.instagram.com/malak.assaad1/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram profile for Malak Assaad (opens in a new tab)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7.8 2H16.2C19.4 2 22 4.6 22 7.8V16.2A5.8 5.8 0 0 1 16.2 22H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2M7.6 4A3.6 3.6 0 0 0 4 7.6V16.4C4 18.39 5.61 20 7.6 20H16.4A3.6 3.6 0 0 0 20 16.4V7.6C20 5.61 18.39 4 16.4 4H7.6M17.25 5.5A1.25 1.25 0 0 1 18.5 6.75A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75A1.25 1.25 0 0 1 17.25 5.5M12 7A5 5 0 0 1 17 12A5 5 0 0 1 12 17A5 5 0 0 1 7 12A5 5 0 0 1 12 7M12 9A3 3 0 0 0 9 12A3 3 0 0 0 12 15A3 3 0 0 0 15 12A3 3 0 0 0 12 9Z"/>
+                </svg>
+              </a>
+            </li>
+
+            <!-- Facebook (Not provided: greyed out & non-clickable) -->
+            <li>
+              <span class="social-icon-disabled" role="img" aria-label="Facebook (not provided)" aria-disabled="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2.04C6.5 2.04 2 6.53 2 12.06C2 17.06 5.66 21.21 10.44 21.96V14.96H7.9V12.06H10.44V9.85C10.44 7.34 11.93 5.96 14.22 5.96C15.31 5.96 16.45 6.15 16.45 6.15V8.62H15.19C13.95 8.62 13.56 9.39 13.56 10.18V12.06H16.34L15.89 14.96H13.56V21.96A10 10 0 0 0 22 12.06C22 6.53 17.5 2.04 12 2.04Z"/>
+                </svg>
+              </span>
+            </li>
+
+            <!-- TikTok (Active) -->
+            <li>
+              <a
+                class="social-icon-link"
+                href="https://www.tiktok.com/@malak.assaad"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="TikTok profile for Malak Assaad (opens in a new tab)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M16.6 5.82C15.92 5.04 15.54 4.04 15.54 3H12.45V15.4C12.42 16.07 12.14 16.7 11.66 17.16C11.18 17.62 10.54 17.88 9.88 17.88C8.46 17.88 7.28 16.72 7.28 15.28C7.28 13.56 8.94 12.27 10.65 12.8V9.64C7.2 9.18 4.18 11.86 4.18 15.28C4.18 18.61 6.94 21 9.87 21C13.01 21 15.55 18.45 15.55 15.28V8.99C16.8 9.89 18.31 10.38 19.86 10.38V7.29C19.86 7.29 17.98 7.38 16.6 5.82Z"/>
+                </svg>
+              </a>
+            </li>
+          </ul>
+        </section>
+
+      </article>
+    </div>
+  </main>
+
+  <!-- ===================================================================
+       PRINT BUTTON (Hidden when printing)
+       =================================================================== -->
+  <div class="print-controls">
+    <button type="button" class="print-btn" id="printBtn" aria-label="Print this identity card at true bank card size">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="14" width="12" height="8"></rect>
+      </svg>
+      <span>Print Card</span>
+    </button>
+  </div>
+
+  <!-- ===================================================================
+       INTERACTIONS: Photo Fallback, Subtle Cursor Tilt & Print Action
+       =================================================================== -->
+  <script>
+    (function () {
+      const card = document.getElementById('idCard');
+      const photo = document.getElementById('profilePhoto');
+      const initials = document.getElementById('initialsFallback');
+      const printBtn = document.getElementById('printBtn');
+
+      // 1. Photo fallback: if a photo URL is present and loads, show it; otherwise show "MA".
+      function showInitials() {
+        photo.classList.add('is-hidden');
+        initials.style.display = 'flex';
+      }
+
+      if (photo.getAttribute('src') && photo.getAttribute('src').trim() !== '') {
+        photo.addEventListener('load', function () {
+          photo.classList.remove('is-hidden');
+          initials.style.display = 'none';
+        });
+        photo.addEventListener('error', showInitials);
+      } else {
+        showInitials();
+      }
+
+      // 2. Subtle physical cursor tilt (disabled if user prefers reduced motion)
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const MAX_TILT = 6; // degrees: physical feel without hurting readability
+
+      if (!prefersReducedMotion) {
+        card.addEventListener('pointermove', function (e) {
+          if (e.pointerType === 'touch') return;
+          const rect = card.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width;   // 0 to 1
+          const y = (e.clientY - rect.top) / rect.height;   // 0 to 1
+
+          const tiltY = (x - 0.5) * (MAX_TILT * 2);
+          const tiltX = (0.5 - y) * (MAX_TILT * 2);
+
+          card.style.setProperty('--tilt-x', tiltX.toFixed(2) + 'deg');
+          card.style.setProperty('--tilt-y', tiltY.toFixed(2) + 'deg');
+          card.style.setProperty('--sheen-x', (x * 100).toFixed(1) + '%');
+          card.style.setProperty('--sheen-y', (y * 100).toFixed(1) + '%');
+        });
+
+        card.addEventListener('pointerleave', function () {
+          card.style.setProperty('--tilt-x', '0deg');
+          card.style.setProperty('--tilt-y', '0deg');
+          card.style.setProperty('--sheen-x', '28%');
+          card.style.setProperty('--sheen-y', '18%');
+        });
+      }
+
+      // 3. Print just the card at its exact 85.6mm x 54mm real-world size
+      printBtn.addEventListener('click', function () {
+        window.print();
+      });
+    })();
+  </script>
+</body>
+</html>
